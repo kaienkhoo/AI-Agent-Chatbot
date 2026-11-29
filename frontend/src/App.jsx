@@ -1,5 +1,9 @@
 import { useState } from 'react'
 import './App.css'
+import OrderDraftCard from './components/OrderDraftCard';
+import OrderConfirmation from './components/OrderConfirmation';
+import ChatMessage from './components/ChatMessage';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
 function App() {
   const [message, setMessage] = useState("");
@@ -10,6 +14,7 @@ function App() {
   const [confirmedOrder, setConfirmedOrder] = useState(null);
   const [orderLoading, setOrderLoading] = useState(false);
   const [orderError, setOrderError] = useState("");
+
 
   const suggestedPrompts = [
     "Is product 102 in stock?",
@@ -30,7 +35,7 @@ function App() {
     const lastestSixMessages = latestConversation.slice(-6);
 
     try {
-      const response = await fetch("http://localhost:8000/chat", {
+      const response = await fetch(`${API_BASE_URL}/chat`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -73,7 +78,7 @@ function App() {
     setOrderError("");
 
     try {
-      const response = await fetch(`http://localhost:8000/order-drafts/${orderDraft.id}/confirm`, {
+      const response = await fetch(`${API_BASE_URL}/order-drafts/${orderDraft.id}/confirm`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -141,20 +146,7 @@ function App() {
             )}
 
             {chatHistory.map((m, index) => (
-              <div
-                key={index}
-                className={`flex ${m.role === "user" ? "justify-end" : "justify-start"
-                  }`}
-              >
-                <p
-                  className={`max-w-[85%] whitespace-pre-wrap rounded-xl px-4 py-3 text-sm leading-relaxed ${m.role === "user"
-                    ? "bg-[#EAF0EB]"
-                    : "border border-[#E4E8E2] bg-white"
-                    }`}
-                >
-                  {m.content}
-                </p>
-              </div>
+              <ChatMessage key={index} message={m} />
             ))}
 
             {loading && (
@@ -170,60 +162,19 @@ function App() {
             )}
 
             {orderDraft && (
-              <div className="space-y-3 rounded-xl border border-[#E4E8E2] p-4">
-                <h3 className="font-semibold">Review your order</h3>
-
-                <p className="text-sm">{orderDraft.product_name}</p>
-                <p className="text-sm">Quantity: {orderDraft.quantity}</p>
-                <p className="text-sm">Unit price: S${orderDraft.unit_price}</p>
-                <p className="font-semibold">Total: S${orderDraft.total_price}</p>
-
-                <p className="text-xs text-[#65736A]">
-                  No order has been placed yet.
-                </p>
-
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    disabled={orderLoading}
-                    onClick={() => setOrderDraft(null)}
-                    className="rounded-lg border px-4 py-2 text-sm disabled:opacity-50"
-                  >
-                    Cancel
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={orderLoading}
-                    onClick={handleConfirmOrder}
-                    className="rounded-lg bg-[#315A49] px-4 py-2 text-sm text-white disabled:opacity-50"
-                  >
-                    {orderLoading ? "Processing..." : "Place demo order"}
-                  </button>
-                </div>
-              </div>
+              <OrderDraftCard
+                draft={orderDraft}
+                loading={orderLoading}
+                onConfirm={handleConfirmOrder}
+                onCancel={() => setOrderDraft(null)}
+              />
             )}
 
             {confirmedOrder && (
-              <div className="rounded-xl border border-[#E4E8E2] p-4 space-y-2">
-                <h3 className="font-semibold">Demo order placed!</h3>
-
-                <p className="text-sm">
-                  Order ID: #{confirmedOrder.id}
-                </p>
-
-                <p className="text-sm">
-                  Status: {confirmedOrder.status}
-                </p>
-
-                <button
-                  type="button"
-                  onClick={() => setConfirmedOrder(null)}
-                  className="text-sm font-medium text-[#315A49]"
-                >
-                  Start another demo order
-                </button>
-              </div>
+              <OrderConfirmation
+                order={confirmedOrder}
+                onDismiss={() => setConfirmedOrder(null)}
+              />
             )}
 
             {orderError && (
