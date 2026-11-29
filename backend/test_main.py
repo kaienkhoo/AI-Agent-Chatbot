@@ -94,6 +94,12 @@ def test_chat_returns_answer_without_tool_call():
 
 
 def test_chat_returns_answer_with_tool_call():
+    fake_product = {
+        "id": 102,
+        "name": "Wireless Headphone",
+        "price": "99.90",
+        "stock": 2,
+    }
     fake_tool_call = Mock(
         type="function_call",
         arguments='{"product_id":102}',
@@ -116,27 +122,34 @@ def test_chat_returns_answer_with_tool_call():
 
     fake_api.side_effect = [fake_first_response, fake_second_response]
 
-    with patch.object(client.responses, "create", fake_api) as mock_create:
+    with (
+        patch.object(client.responses, "create", fake_api) as mock_create,
+        patch(
+            "agent_tools.find_product_db",
+            return_value=fake_product,
+        ) as mock_find_product,
+    ):
         response = test_client.post(
             "/chat",
             json={"chats": [{"role": "user", "content": "Product 102 stocks"}]},
         )
 
-    assert response.status_code == 200
-    assert response.json() == {
-        "answer": "Product 102 has 2 units available",
-        "order_draft": None,
-    }
-    assert mock_create.call_count == 2
+        assert response.status_code == 200
+        assert response.json() == {
+            "answer": "Product 102 has 2 units available",
+            "order_draft": None,
+        }
+        assert mock_create.call_count == 2
 
-    second_call = mock_create.call_args_list[1]  # Second call
-    tool_message = second_call.kwargs["input"][0]
-    product_data = json.loads(tool_message["output"])
+        second_call = mock_create.call_args_list[1]  # Second call
+        tool_message = second_call.kwargs["input"][0]
+        product_data = json.loads(tool_message["output"])
 
-    assert tool_message["call_id"] == "call_123"
-    assert product_data["id"] == 102
-    assert product_data["stock"] == 2
-    assert second_call.kwargs["previous_response_id"] == "response_123"
+        assert tool_message["call_id"] == "call_123"
+        assert product_data["id"] == 102
+        assert product_data["stock"] == 2
+        assert second_call.kwargs["previous_response_id"] == "response_123"
+        mock_find_product.assert_called_once_with(102)
 
 
 def test_chat_handles_missing_product():
@@ -310,6 +323,20 @@ def test_chat_handles_missing_order():
 
 
 def test_chat_multi_step_order_then_product():
+    fake_product = {
+        "id": 102,
+        "name": "Wireless Headphone",
+        "price": "99.90",
+        "stock": 2,
+    }
+
+    fake_order = {
+        "id": 5001,
+        "product_id": 102,
+        "quantity": 1,
+        "status": "delivered",
+    }
+
     fake_order_call = Mock(
         type="function_call",
         arguments='{"order_id":5001}',
@@ -341,7 +368,17 @@ def test_chat_multi_step_order_then_product():
         output_text="Order 5001 status is delivered and stock is 2.",
     )
 
-    with patch.object(client.responses, "create") as fake_api:
+    with (
+        patch.object(client.responses, "create") as fake_api,
+        patch(
+            "agent_tools.find_product_db",
+            return_value=fake_product,
+        ) as mock_find_product,
+        patch(
+            "agent_tools.find_order_db",
+            return_value=fake_order,
+        ) as mock_find_order,
+    ):
         fake_api.side_effect = [
             fake_response_1,
             fake_response_2,
@@ -394,6 +431,9 @@ def test_chat_multi_step_order_then_product():
 
         for api_call in fake_api.call_args_list:
             assert api_call.kwargs["instructions"] == AGENT_INSTRUCTIONS
+
+        mock_find_order.assert_called_once_with(5001)
+        mock_find_product.assert_called_once_with(102)
 
 
 def make_product_response(number):

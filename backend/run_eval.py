@@ -1,7 +1,8 @@
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 
-from main import app, TOOL_HANDLERS, find_product, find_order
+from main import app
+from agent_tools import TOOL_HANDLERS, find_product, find_order
 from eval_cases import EVAL_CASES
 
 test_client = TestClient(app)
