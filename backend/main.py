@@ -1,6 +1,8 @@
 from fastapi import FastAPI, HTTPException
 from dotenv import load_dotenv
 from fastapi.middleware.cors import CORSMiddleware
+from sdk_experiment import run_sdk_agent
+from agents.exceptions import MaxTurnsExceeded
 
 from db import (
     get_all_products_db,
@@ -32,6 +34,20 @@ app.add_middleware(
 @app.post("/chat")
 def chat(request: ChatHistory):
     return run_agent(request)
+
+
+@app.post("/chat-sdk")
+async def chat_sdk(request: ChatHistory):
+
+    try:
+        results = await run_sdk_agent(request)
+
+        return results
+    except MaxTurnsExceeded:
+        raise HTTPException(
+            status_code=500,
+            detail={"error": "MaxTurnsExceeded"},
+        )
 
 
 @app.post("/order-drafts", status_code=201)

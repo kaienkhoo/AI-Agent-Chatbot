@@ -35,7 +35,7 @@ function App() {
     const lastestSixMessages = latestConversation.slice(-6);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/chat`, {
+      const response = await fetch(`${API_BASE_URL}/chat-sdk`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
